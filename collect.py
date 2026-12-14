@@ -16,8 +16,35 @@ def update(src,html,day):
         raise ValueError("Všetky ceny zhodné s posledným dňom, skontroluj aktuálnosť.")
     days[day]=prices
     return html[:match.start(1)]+json.dumps(data,separators=(',',':')).replace('<',r'\u003c')+html[match.end(1):]
-if __name__=='__main__':
-    day=datetime.datetime.now(ZoneInfo('Europe/Bratislava')).date().isoformat()
-    src=subprocess.check_output(['curl','-fsSL','--retry','2','--max-time','45','https://www.fishao.net/wiki/market']).decode()
-    page.write_text(update(src,page.read_text(),day))
-    print(day,'OK')
+if __name__ == '__main__':
+    day = datetime.datetime.now(
+        ZoneInfo('Europe/Bratislava')
+    ).date().isoformat()
+
+    url = 'https://www.fishao.net/wiki/market'
+
+    result = subprocess.run(
+        ['curl', '-sSL', '--max-time', '45',
+         '-w', '\n%{http_code}', url],
+        capture_output=True,
+        text=True
+    )
+
+    result.check_returncode()
+    src, status = result.stdout.rsplit('\n', 1)
+
+    print('Datum:', day)
+    print('HTTP status:', status)
+    print('Velkost odpovede:', len(src))
+
+    if status != '200':
+        title = re.search(
+            r'<title[^>]*>(.*?)</title>',
+            src, re.I | re.S
+        )
+        if title:
+            print('Nazov stranky:', title.group(1).strip()[:200])
+        raise SystemExit('Server odmietol poziadavku.')
+
+    page.write_text(update(src, page.read_text(), day))
+    print(day, 'OK')
